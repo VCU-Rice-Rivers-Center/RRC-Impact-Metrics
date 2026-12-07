@@ -1,0 +1,379 @@
+---
+title: "Rice Rivers Center: 2026 Impact Report"
+date: "`r Sys.Date()`"
+toc: true
+toc-depth: 1
+format: 
+  html: 
+    self-contained: true
+    grid:
+      margin-width: 350px
+execute:
+  echo: false
+reference-location: margin
+---
+
+```{r Load-Packages}
+#| output: false
+
+# Load packages
+library(googlesheets4)
+library(dplyr)
+library(tidyr)
+library(lubridate)
+library(strex)
+library(knitr)
+library(plotly)
+library(kableExtra)
+library(scales)
+```
+
+```{r Google-Authentication}
+#| output: false
+
+######################
+### Authentication ###
+######################
+
+# Fetch the key from the system environment
+gcp_key <- Sys.getenv("GCP_SA_KEY")
+
+if (nzchar(gcp_key)) {
+  # Authenticate using the github secret key
+  gs4_auth(path = gcp_key)
+  message("Authenticated using GCP Service Account Secret")
+} else {
+  # Authenticate using a browser if testing locally
+  gs4_auth()
+  message("Authenticated via browser.")
+}
+
+#################
+### Read Data ###
+#################
+
+# Sheet ID for reservation request form responses:
+sheet_id <- "1ed3zy3QERXUd7yMlfxtwxqAu3sqhpNWP-TScr1Y_dMM"
+sheet_id_older_reservations <- "1nd2EMrJhVLAGLXVK840sgU7gEmqqZci1OvvG7t5Z5Hw"
+
+reservations <- read_sheet(sheet_id)
+older_reservations <- read_sheet(sheet_id_older_reservations)
+```
+
+```{r Processing-Reservations}
+#| output: false
+
+##################
+### Processing ###
+##################
+
+# Subset reservations data to columns of interest
+reservations <- reservations %>%
+  select(`Requested arrival date`, `Requested departure date`, `Organization's Name`,
+         `Description of Event`, `Facility Requested`, 
+         `Will your group have VCU students attending?`,`How many VCU students will there be?`, 
+         `Will your group have VCU employees attending?`,`How many VCU employees will there be?`,
+         `Will your group have Non-VCU affiliated individuals attending?`,
+         `How many Non-VCU affiliated individuals will there be?`, 
+         `Is your group in the School of Life Sciences and Sustainability`, Status, 
+         `Lodge Invoice Amount`, `Education Invoice Amount`, `Research Facility Invoice Amount`,
+         `Fee Waived?`, `Waived Reason`)
+
+# Combine old reservation data (pre-google form - based on invoices only) with new
+# reservation data
+reservations <- rbind(reservations, older_reservations)
+
+# Formatting free text columns from list -> character
+reservations$`How many Non-VCU affiliated individuals will there be?` <- as.character(reservations$`How many Non-VCU affiliated individuals will there be?`)
+reservations$`How many VCU employees will there be?` <- as.character(reservations$`How many VCU employees will there be?`)
+reservations$`How many VCU students will there be?` <- as.character(reservations$`How many VCU students will there be?`)
+
+
+# Calculate additional columns and filter unfulfilled reservation requests:
+reservations <- reservations %>%
+  # filter(Status == "Approved") %>%
+  mutate(
+    # Calculate number of days requested
+    length_of_stay_days = as.numeric(difftime(`Requested departure date`, `Requested arrival date`, units = "days")) + 1,
+    
+    # Extract year
+    year = year(`Requested arrival date`),
+    
+    # Approximate count of VCU students from free text response
+    count_vcu_students_low = str_first_number(`How many VCU students will there be?`),
+    count_vcu_students_high = str_last_number(`How many VCU students will there be?`),
+    count_vcu_students_mean = round((count_vcu_students_low + count_vcu_students_high)/2),
+    
+    # Approximate count of VCU staff/faculty from free text response
+    count_vcu_staff_low = str_first_number(`How many VCU employees will there be?`),
+    count_vcu_staff_high = str_last_number(`How many VCU employees will there be?`),
+    count_vcu_staff_mean = round((count_vcu_staff_low + count_vcu_staff_high)/2),
+    
+    # Approximate count of non-VCU persons from free text response
+    count_non_vcu_low = str_first_number(`How many Non-VCU affiliated individuals will there be?`),
+    count_non_vcu_high = str_last_number(`How many Non-VCU affiliated individuals will there be?`),
+    count_non_vcu_mean = round((count_non_vcu_low + count_non_vcu_high)/2)
+
+    )
+
+```
+
+```{r Facility-Summary}
+#| output: false
+
+current_year <- lubridate::year(Sys.Date())
+next_year <- current_year + 1
+col_name <- paste0("Key Metric (", current_year, " YTD)")
+
+# Reservation Requests in 2026 (Approved and Denied)
+requests_2026 <- reservations %>%
+  group_by(year, `Facility Requested`) %>%
+  summarize(count = n()) %>%
+  filter(year == current_year) %>%
+  pivot_wider(
+    names_from = `Facility Requested`,
+    values_from = count
+  ) %>%
+  rename(`Both Facilities` = `Rice Education Building's Conference Room, Inger Rice Lodge`,
+         `Rice Education Building` = `Rice Education Building's Conference Room`) %>%
+  mutate(`Combined Total` = sum(`Both Facilities` + `Rice Education Building` + `Inger Rice Lodge`),
+         !!col_name := "Reservation Requests") %>%
+  ungroup() %>%
+  select(!!col_name, `Rice Education Building`, `Inger Rice Lodge`, `Both Facilities`, `Combined Total`) %>%
+  mutate(across(everything(), as.character))
+
+
+# Confirmed Bookings in 2026 (Approved Status Only)
+confirmedBookings_2026 <- reservations %>%
+  filter(Status == "Approved") %>%
+  group_by(year, `Facility Requested`) %>%
+  summarize(count = n()) %>%
+  filter(year == current_year) %>%
+  pivot_wider(
+    names_from = `Facility Requested`,
+    values_from = count
+  ) %>%
+  rename(`Both Facilities` = `Rice Education Building's Conference Room, Inger Rice Lodge`,
+         `Rice Education Building` = `Rice Education Building's Conference Room`) %>%
+  mutate(`Combined Total` = sum(`Both Facilities` + `Rice Education Building` + `Inger Rice Lodge`),
+         !!col_name := "Confirmed Bookings") %>%
+  ungroup() %>%
+  select(!!col_name, `Rice Education Building`, `Inger Rice Lodge`, `Both Facilities`, `Combined Total`) %>%
+  mutate(across(everything(), as.character))
+
+# Total Days Booked in 2026 (Approved Status Only)
+totalDaysBooked_2026 <- reservations %>%
+  filter(Status == "Approved") %>%
+  group_by(year, `Facility Requested`) %>%
+  summarize(`Days Booked` = sum(length_of_stay_days)) %>%
+  filter(year == current_year) %>%
+  pivot_wider(
+    names_from = `Facility Requested`,
+    values_from = `Days Booked`
+  ) %>%
+  rename(`Both Facilities` = `Rice Education Building's Conference Room, Inger Rice Lodge`,
+         `Rice Education Building` = `Rice Education Building's Conference Room`) %>%
+  mutate(`Combined Total` = NA,
+         !!col_name := "Total Days Booked") %>%
+  ungroup() %>%
+  mutate(`Rice Education Building` = sum(`Rice Education Building` + `Both Facilities`),
+         `Inger Rice Lodge` = sum(`Inger Rice Lodge` + `Both Facilities`),
+         `Both Facilities` = NA) %>%
+  select(!!col_name, `Rice Education Building`, `Inger Rice Lodge`, `Both Facilities`, `Combined Total`) %>%
+  mutate(across(everything(), as.character))
+
+revenue_2026 <- reservations %>%
+  filter(Status == "Approved") %>%
+  group_by(year) %>%
+  summarize(`Inger Rice Lodge` = sum(`Lodge Invoice Amount`, na.rm = TRUE),
+            `Rice Education Building` = sum(`Education Invoice Amount`, na.rm = TRUE)) %>%
+  mutate(`Both Facilities` = NA,
+         `Combined Total` = sum(`Rice Education Building`+ `Inger Rice Lodge`)) %>%
+  filter(year == current_year) %>%
+  mutate(!!col_name := "Revenue Generated") %>%
+  select(!!col_name, `Rice Education Building`, `Inger Rice Lodge`, `Both Facilities`, `Combined Total`)
+
+revenue_2026$`Rice Education Building` <- paste0("$", format(revenue_2026$`Rice Education Building`, big.mark=","))
+revenue_2026$`Inger Rice Lodge` <- paste0("$", format(revenue_2026$`Inger Rice Lodge`, big.mark=","))
+revenue_2026$`Combined Total` <- paste0("$", format(revenue_2026$`Combined Total`, big.mark=","))
+
+revenue_2026 <- revenue_2026 %>%
+  mutate(across(everything(), as.character))
+
+visitors_2026 <- reservations %>%
+  filter(Status == "Approved") %>%
+  group_by(year) %>%
+  summarize(`Non-VCU Individuals` = sum(count_non_vcu_mean, na.rm = TRUE),
+            `VCU Staff & Faculty` = sum(count_vcu_staff_mean, na.rm = TRUE),
+            `VCU Students` = sum(count_vcu_students_mean, na.rm = TRUE)) %>%
+  ungroup() %>%
+  rowwise() %>%
+  mutate(`Total Visitors` = sum(`Non-VCU Individuals`, `VCU Staff & Faculty`, `VCU Students`)) %>%
+  filter(year == current_year)
+
+summaryTable_2026 <- bind_rows(requests_2026, confirmedBookings_2026, totalDaysBooked_2026, revenue_2026)
+
+confirmed_bookings <- confirmedBookings_2026$`Combined Total`
+visitor_count <- visitors_2026$`Total Visitors`
+
+```
+
+# Facility Reservations
+
+### Summary 
+
+Throughout `{r} current_year`, the Rice Rivers Center (RRC) served as a vital hub for experiential learning, regional conservation partnerships, and academic retreats. Across **`{r} confirmed_bookings` confirmed reservations**, around **`{r} visitor_count` visitors** utilized RRC facilities, with external partners and community members making up the largest share of attendees.
+
+```{r Facility-Summary-Table}
+
+knitr::kable(summaryTable_2026,
+             format = "html",
+             align = c("l", "c", "c", "c", "r")) %>%
+  kableExtra::kable_styling("hover") %>%
+  kableExtra::column_spec(1, bold = TRUE, border_right = TRUE) %>%
+  kableExtra::column_spec(5, italic = TRUE)
+
+```
+
+```{r Next-Year-Facilities}
+visitors_2027 <- reservations %>%
+  filter(Status == "Approved") %>%
+  group_by(year) %>%
+  summarize(`Non-VCU Individuals` = sum(count_non_vcu_mean, na.rm = TRUE),
+            `VCU Staff & Faculty` = sum(count_vcu_staff_mean, na.rm = TRUE),
+            `VCU Students` = sum(count_vcu_students_mean, na.rm = TRUE)) %>%
+  ungroup() %>%
+  rowwise() %>%
+  mutate(`Total Visitors` = sum(`Non-VCU Individuals`, `VCU Staff & Faculty`, `VCU Students`)) %>%
+  filter(year == next_year)
+
+visitor_count_2027 <- visitors_2027$`Total Visitors`
+
+```
+
+<br>
+<span style="color:#006894">**Looking ahead to `{r} next_year`:** Momentum continues into the next calendar year, with **`{r} visitor_count_2027` visitors** already scheduled to utilize RRC facilities.</span>
+
+### Visitor Breakdown
+
+```{r Visitor-Segmentation}
+
+visitors <- reservations %>%
+  filter(Status == "Approved") %>%
+  group_by(year) %>%
+  filter(year == current_year | year == next_year) %>%
+  summarize(`Non-VCU Individuals` = sum(count_non_vcu_mean, na.rm = TRUE),
+            `VCU Staff & Faculty` = sum(count_vcu_staff_mean, na.rm = TRUE),
+            `VCU Students` = sum(count_vcu_students_mean, na.rm = TRUE)) %>%
+  ungroup() %>%
+  rowwise() %>%
+  mutate(`Total Visitors` = sum(`Non-VCU Individuals`, `VCU Staff & Faculty`, `VCU Students`)) %>%
+  pivot_longer(
+    cols = -year,
+    names_to = "Audience Segment",
+    values_to = "count"
+  ) %>%
+  pivot_wider(
+    names_from = year,
+    values_from = count
+  )
+
+colName_currentYearVisitor <- paste0(current_year, " (Actual / YTD)")
+colName_nextYearVisitor <- paste0(next_year, " (Future Reservations)")
+colName_shareVisitor <- paste0("Share of ", current_year, " Visitors")
+
+visitors <- visitors %>%
+  rename(!!colName_currentYearVisitor := !!as.character(current_year),
+         !!colName_nextYearVisitor := !!as.character(next_year)) %>%
+  mutate(
+    !!colName_shareVisitor := percent(
+      .data[[colName_currentYearVisitor]] / 
+        .data[[colName_currentYearVisitor]][`Audience Segment` == "Total Visitors"],
+      accuracy = 1
+    )
+  )
+
+nonVCU_headcount <- visitors %>%
+  filter(`Audience Segment` == "Non-VCU Individuals")
+nonVCU_headcount <- nonVCU_headcount$`Share of 2026 Visitors`
+```
+
+The Rice Rivers Center bridges campus and community. While VCU faculty and staff drive the highest number of individual bookings **non-VCU visitors represent roughly `{r} nonVCU_headcount` of total headcount**, underscoring the Center's role as a regional convening space.
+
+```{r Visitor-Segmentation-Table}
+
+knitr::kable(visitors,
+             format = "html",
+             align = c("l", "c", "c", "c")) %>%
+  kableExtra::kable_styling("hover") %>%
+  kableExtra::column_spec(1, bold = TRUE, border_right = TRUE) %>%
+  kableExtra::row_spec(4, italic = TRUE)
+
+```
+
+### Mission Support and Waived Fees
+
+```{r Waived-Fees}
+#| output: false
+
+# Reservation Requests in 2026 (Approved and Denied)
+waived_2026 <- reservations %>%
+  filter(year == current_year & Status == "Approved" & !is.na(`Fee Waived?`)) %>%
+  group_by(year, `Fee Waived?`) %>%
+  summarize(count = n()) %>%
+  mutate(proportion = paste0(format(round(count/sum(count)*100, 0), nsmall=0),"%"))
+
+waived <- waived_2026 %>%
+  filter(`Fee Waived?` == "Yes")
+
+count_waived <- waived$count
+proportion_waived <- waived$proportion
+
+total_reserved <- sum(waived_2026$count)
+
+waivedType_2026 <- reservations %>%
+  filter(year == current_year & Status == "Approved" & `Fee Waived?` == "Yes") %>%
+  group_by(`Waived Reason`) %>%
+  summarize(count = n()) %>%
+  mutate(proporation = paste0(format(round(count/sum(count)*100,0), nsmall=0), "%"))
+ 
+internal_waive <- waivedType_2026 %>%
+  filter(`Waived Reason` == "Internal/Collaborative Group")
+internal_waive_count <- internal_waive$count
+internal_waived_proportion <- internal_waive$proporation
+
+facility_waive <- waivedType_2026 %>%
+  filter(`Waived Reason` == "Facility/Utility Issue")
+facility_waive_count <- facility_waive$count
+facility_waived_proportion <- facility_waive$proporation
+```
+
+To keep field research and university programming accessible, RRC waived usage fees for **`{r} count_waived` of `{r} total_reserved` completed reservations (`{r} proportion_waived`)** in `{r} current_year`:
+
+* **Academic and Collaborative Groups (`{r} internal_waived_proportion` of waivers / `{r} internal_waive_count` bookings):** Granted to internal VCU groups and mission-aligned partners to support student training, clinical retreats, and educational workshops.
+* **Operational Accommodations (`{r} facility_waived_proportion` of waivers / `{r} facility_waive_count` bookings):** Granted to maintain partner satisfaction during minor facility or utility maintenance issues.
+
+### Featured Partners & Collaborators (`{r} current_year`)
+
+Rather than operating in silos, most events at RRC bring together students, faculty, and community members simultaneously. Key `{r} current_year` partners include:
+
+**Environmental & Government Agencies**
+
+* U.S. Environmental Protection Agency (US EPA)
+* U.S. Fish and Wildlife Service (USFWS)
+* Chesapeake Bay Commission & Chesapeake Bay Foundation
+
+**VCU Academic & Student Programs**
+
+* School of Life Sciences and Sustainability
+* Department of Biostatistics and School of Public Health
+* Art Education and Applied Arts Lab
+* Student Government Association (SGA), Outdoor Adventure Program (OAP), and Developing Men of Color
+
+**Community & Youth Organizations**
+
+* Mary and Frances Youth Center
+* AMERICA Division of the U.S. Sea Cadets Corps
+* Building Constructive Communities Foundation & Always Blossom Therapeutic Group
+
+# VCU Classes

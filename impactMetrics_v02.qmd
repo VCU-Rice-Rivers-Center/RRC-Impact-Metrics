@@ -240,3 +240,5 @@ fig03 <- plot_ly(
 fig03
 
 ```
+
+* There were a total of `{r} total_visitors` individuals who visited the Rice Rivers Center as part of a reservation in `{r} current_year`.
