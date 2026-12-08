@@ -26,6 +26,9 @@ library(knitr)
 library(plotly)
 library(kableExtra)
 library(scales)
+library(arcgis)
+
+options(knitr.kable.NA = "—")
 ```
 
 ```{r Google-Authentication}
@@ -222,7 +225,7 @@ visitor_count <- visitors_2026$`Total Visitors`
 
 ### Summary 
 
-Throughout `{r} current_year`, the Rice Rivers Center (RRC) served as a vital hub for experiential learning, regional conservation partnerships, and academic retreats. Across **`{r} confirmed_bookings` confirmed reservations**, around **`{r} visitor_count` visitors** utilized RRC facilities, with external partners and community members making up the largest share of attendees.
+Throughout `{r} current_year`, the Rice Rivers Center (RRC) served as a vital hub for experiential learning, regional conservation partnerships, and academic retreats. Across **`{r} confirmed_bookings` confirmed reservations**, **`{r} visitor_count` visitors** utilized RRC facilities, with external partners and community members making up the largest share of attendees.
 
 ```{r Facility-Summary-Table}
 
@@ -230,7 +233,7 @@ knitr::kable(summaryTable_2026,
              format = "html",
              align = c("l", "c", "c", "c", "r")) %>%
   kableExtra::kable_styling("hover") %>%
-  kableExtra::column_spec(1, bold = TRUE, border_right = TRUE) %>%
+  kableExtra::column_spec(1, bold = TRUE, border_right = TRUE, include_thead = TRUE) %>%
   kableExtra::column_spec(5, italic = TRUE)
 
 ```
@@ -252,7 +255,7 @@ visitor_count_2027 <- visitors_2027$`Total Visitors`
 ```
 
 <br>
-<span style="color:#006894">**Looking ahead to `{r} next_year`:** Momentum continues into the next calendar year, with **`{r} visitor_count_2027` visitors** already scheduled to utilize RRC facilities.</span>
+**Looking ahead to `{r} next_year`:** Momentum continues into the next calendar year, with **`{r} visitor_count_2027` visitors** already scheduled to utilize RRC facilities.
 
 ### Visitor Breakdown
 
@@ -298,7 +301,7 @@ nonVCU_headcount <- visitors %>%
 nonVCU_headcount <- nonVCU_headcount$`Share of 2026 Visitors`
 ```
 
-The Rice Rivers Center bridges campus and community. While VCU faculty and staff drive the highest number of individual bookings **non-VCU visitors represent roughly `{r} nonVCU_headcount` of total headcount**, underscoring the Center's role as a regional convening space.
+The Rice Rivers Center bridges campus and community. While VCU faculty and staff drive the highest number of individual reservations, **non-VCU visitors represent roughly `{r} nonVCU_headcount` of total headcount**, underscoring the Center's role as a regional convening space.
 
 ```{r Visitor-Segmentation-Table}
 
@@ -306,7 +309,7 @@ knitr::kable(visitors,
              format = "html",
              align = c("l", "c", "c", "c")) %>%
   kableExtra::kable_styling("hover") %>%
-  kableExtra::column_spec(1, bold = TRUE, border_right = TRUE) %>%
+  kableExtra::column_spec(1, bold = TRUE, border_right = TRUE, include_thead = TRUE) %>%
   kableExtra::row_spec(4, italic = TRUE)
 
 ```
@@ -355,7 +358,7 @@ To keep field research and university programming accessible, RRC waived usage f
 
 ### Featured Partners & Collaborators (`{r} current_year`)
 
-Rather than operating in silos, most events at RRC bring together students, faculty, and community members simultaneously. Key `{r} current_year` partners include:
+Rather than operating in silos, most events at RRC bring together students, faculty, and community members simultaneously. While not a comprehensive list of all visiting groups this year, `{r} current_year` partners include:
 
 **Environmental & Government Agencies**
 
@@ -376,4 +379,157 @@ Rather than operating in silos, most events at RRC bring together students, facu
 * AMERICA Division of the U.S. Sea Cadets Corps
 * Building Constructive Communities Foundation & Always Blossom Therapeutic Group
 
-# VCU Classes
+# VCU Student Engagement
+
+### Academic Coursework & Field Instruction
+
+```{r Class-Spreadsheet}
+#| output: false
+
+### Initialization ###
+  
+# Feature Layer url
+f_url <- "https://services1.arcgis.com/acqg5b8xOcwTUl4z/arcgis/rest/services/survey123_27fa9d5d55844c249f62c2201c1e1b6c_results/FeatureServer"
+
+# Open feature layer (this contains the metadata for the layer)
+f_layer <- arc_open(f_url)
+
+# Read the data
+classes <- get_layer(f_layer, id=0)
+classes <- arc_select(classes)
+
+classes <- sf::st_drop_geometry(classes)
+
+# Summer Session and Fall Session dates:
+summer_start <- 5
+fall_start <- 8
+spring_start <- 1
+
+classes <- classes %>%
+  mutate(`Visit Type` = case_when(start_date == end_date ~ "One-Time Visit",
+                                .default = "Recurring Weekly Visit"),
+         month = lubridate::month(ymd_hms(start_date)),
+         year = lubridate::year(ymd_hms(start_date)),
+         Semester = case_when((month >= fall_start) ~ paste0("Fall ", year),
+                              (month >= summer_start & month < fall_start) ~  paste0("Summer ", year),
+         (month >= spring_start & month < summer_start) ~ paste0("Spring ", year)))
+
+
+class_counts <- classes %>%
+  group_by(Semester, `Visit Type`) %>%
+  summarize(`Student Count` = sum(number_of_students_in_class),
+            `Class Count` = n()) %>%
+  mutate(`Student Count` = paste0(`Student Count`, " students"),
+         `Class Count` = case_when(`Class Count` == 1 ~ paste0(`Class Count`, " class"),
+                                   .default = paste0(`Class Count`, " classes")))
+
+class_counts <- sf::st_drop_geometry(class_counts)
+
+classes_2026 <- nrow(classes)
+
+summer_student_count <- class_counts %>%
+  filter(Semester == "Summer 2026")
+summer_student_count <- summer_student_count$`Student Count`
+
+summer_course_count <- class_counts %>%
+  filter(Semester == "Summer 2026")
+summer_course_count <- summer_course_count$`Class Count`
+
+total_student_count <- sum(classes$number_of_students_in_class)
+recurring_student_count <- classes %>%
+  filter(start_date != end_date)
+recurring_student_count <- sum(recurring_student_count$number_of_students_in_class)
+recurring_percent <- (recurring_student_count / total_student_count)*100
+
+```
+
+RRC serves as VCU's outdoor classroom and living laboratory. In 2026, the Center supported **`{r} classes_2026` credit-bearing courses** across Biology, Environmental Studies, and Anthropology, engaging **`{r} total_student_count` students** in hands-on field instruction *(tracked separately from the student visitors recorded through general facility reservations)*.
+
+* **Inaugural Summer Session:** In Summer 2026, RRC launched its first dedicated summer session, hosting **`{r} summer_student_count`** across **`{r} summer_course_count`**.
+* **Sustained Weekly Immersion:** **`{r} recurring_percent`% of participating students** engaged with the Center through recurring weekly field labs rather than one-time field trips.
+
+```{r Class-Visit-Types}
+
+class_visit_type <- class_counts %>%
+  select(Semester, `Visit Type`, `Student Count`) %>%
+  pivot_wider(names_from = Semester,
+              values_from = `Student Count`)
+
+recurring <- class_visit_type %>%
+  filter(`Visit Type` == "Recurring Weekly Visit")
+
+summer_recurring <- recurring$`Summer 2026`
+fall_recurring <- recurring$`Fall 2026`
+
+```
+
+
+```{r Class-Visit-Types-Table}
+
+knitr::kable(class_visit_type,
+             format = "html",
+             align = c("l", "c", "c")) %>%
+  kableExtra::kable_styling("hover") %>%
+  kableExtra::column_spec(1, bold = TRUE, border_right = TRUE, include_thead = TRUE)
+
+```
+
+
+```{r Course-List}
+
+course_list <- classes %>%
+  select(Semester, course_code, class_name) %>%
+  rename(`Course Code` = course_code,
+         `Course Title` = class_name) %>%
+  mutate(course_number = as.numeric(substr(`Course Code`, nchar(`Course Code`)-3+1, nchar(`Course Code`)))) %>%
+  mutate(`Academic Level` = case_when(
+    course_number >= 500 ~ "Graduate",
+    .default = "Undergraduate"
+  )) %>%
+  select(Semester, `Course Code`, `Course Title`, `Academic Level`)
+
+course_list <- sf::st_drop_geometry(course_list)
+
+undergrad_count <- nrow(course_list[course_list$`Academic Level` == "Undergraduate",])
+
+grad_count <- nrow(course_list[course_list$`Academic Level`=="Graduate",])
+
+
+
+
+```
+<br>
+Across both terms, RRC provided infrastructure support and place-based learning to **`{r} undergrad_count` undergraduate courses** (300-400 level) and **`{r} grad_count` graduate-level courses** (500 level):
+
+```{r Course_List_Table}
+knitr::kable(course_list,
+             format = "html",
+             align = c("l", "l", "l", "l")) %>%
+  kableExtra::kable_styling("hover") 
+
+```
+
+### Summer Scholars
+
+# Research
+
+```{r}
+
+### Initialization ###
+  
+# Feature Layer url
+fr_url <- "https://services1.arcgis.com/acqg5b8xOcwTUl4z/arcgis/rest/services/RiceRiversCenter_ProjectRegistration_V2_Public_View/FeatureServer"
+
+# Open feature layer (this contains the metadata for the layer)
+fr_layer <- arc_open(fr_url)
+
+# Read the data
+projects <- get_layer(fr_layer, id=0)
+projects_sf <- arc_select(projects)
+
+
+```
+
+
+
+
