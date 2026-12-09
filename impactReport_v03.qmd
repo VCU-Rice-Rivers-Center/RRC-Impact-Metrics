@@ -2,7 +2,7 @@
 title: "Rice Rivers Center: 2026 Impact Report"
 date: "`r Sys.Date()`"
 toc: true
-toc-depth: 1
+toc-depth: 3
 format: 
   html: 
     self-contained: true
@@ -13,6 +13,7 @@ execute:
 reference-location: margin
 ---
 
+*Data for this report was pulled on `r Sys.Date()`*
 ```{r Load-Packages}
 #| output: false
 
@@ -27,6 +28,7 @@ library(plotly)
 library(kableExtra)
 library(scales)
 library(arcgis)
+library(data.table)
 
 options(knitr.kable.NA = "—")
 ```
@@ -126,7 +128,7 @@ reservations <- reservations %>%
 
 current_year <- lubridate::year(Sys.Date())
 next_year <- current_year + 1
-col_name <- paste0("Key Metric (", current_year, " YTD)")
+col_name <- paste0("Key Metric (", current_year, ")")
 
 # Reservation Requests in 2026 (Approved and Denied)
 requests_2026 <- reservations %>%
@@ -223,7 +225,7 @@ visitor_count <- visitors_2026$`Total Visitors`
 
 # Facility Reservations
 
-### Summary 
+### Facility Usage 
 
 Throughout `{r} current_year`, the Rice Rivers Center (RRC) served as a vital hub for experiential learning, regional conservation partnerships, and academic retreats. Across **`{r} confirmed_bookings` confirmed reservations**, **`{r} visitor_count` visitors** utilized RRC facilities, with external partners and community members making up the largest share of attendees.
 
@@ -257,8 +259,6 @@ visitor_count_2027 <- visitors_2027$`Total Visitors`
 <br>
 **Looking ahead to `{r} next_year`:** Momentum continues into the next calendar year, with **`{r} visitor_count_2027` visitors** already scheduled to utilize RRC facilities.
 
-### Visitor Breakdown
-
 ```{r Visitor-Segmentation}
 
 visitors <- reservations %>%
@@ -281,7 +281,7 @@ visitors <- reservations %>%
     values_from = count
   )
 
-colName_currentYearVisitor <- paste0(current_year, " (Actual / YTD)")
+colName_currentYearVisitor <- paste0(current_year, " (Actual)")
 colName_nextYearVisitor <- paste0(next_year, " (Future Reservations)")
 colName_shareVisitor <- paste0("Share of ", current_year, " Visitors")
 
@@ -356,7 +356,7 @@ To keep field research and university programming accessible, RRC waived usage f
 * **Academic and Collaborative Groups (`{r} internal_waived_proportion` of waivers / `{r} internal_waive_count` bookings):** Granted to internal VCU groups and mission-aligned partners to support student training, clinical retreats, and educational workshops.
 * **Operational Accommodations (`{r} facility_waived_proportion` of waivers / `{r} facility_waive_count` bookings):** Granted to maintain partner satisfaction during minor facility or utility maintenance issues.
 
-### Featured Partners & Collaborators (`{r} current_year`)
+### Visiting Organizations
 
 Rather than operating in silos, most events at RRC bring together students, faculty, and community members simultaneously. While not a comprehensive list of all visiting groups this year, `{r} current_year` partners include:
 
@@ -510,6 +510,34 @@ knitr::kable(course_list,
 ```
 
 ### Summer Scholars
+
+In 2026, RRC funded **13 summer scholar** positions from a pool of **45 applicants**, supporting VCU students in Biology, Environmental Studies, and Art Education programs. 
+
+```{r}
+
+scholars_major <- data.table(
+  Major = c("Art Education", "Biology", "Economics", "Environmental Studies", "Envirionmental Studies + Biology", "Urban & Regional Planning", "Total Count"),
+  Applicants = c(1, 8, 1, 33, 1, 1, 45),
+  `Funded Positions` = c(1, 2, 1, 10, NA, NA, 13)
+)
+
+knitr::kable(scholars_major,
+             format = "html",
+             align = c("l", "c", "c")) %>%
+  kableExtra::kable_styling("hover") %>%
+  kableExtra::column_spec(1, bold = TRUE, border_right = TRUE, include_thead = TRUE) %>%
+  kableExtra::row_spec(7, italic = TRUE)
+```
+
+
+
+<br>
+**Funding Sources:**
+
+* RRC FIRE Training Grant (5 positions)
+* Conserve the Future Grant (3 positions *plus 1 position reserved for non-VCU student*)
+* ISEE Grant (1 position)
+* RRC Gift Accounts (4 position)
 
 # Research
 
