@@ -8,12 +8,12 @@ format:
     self-contained: true
     grid:
       margin-width: 350px
+    theme: sandstone
 execute:
   echo: false
 reference-location: margin
 ---
 
-*Data for this report was pulled on `r Sys.Date()`*
 ```{r Load-Packages}
 #| output: false
 
@@ -29,6 +29,9 @@ library(kableExtra)
 library(scales)
 library(arcgis)
 library(data.table)
+library(here)
+
+source(here("Scripts", "projectFormatting.R"))
 
 options(knitr.kable.NA = "—")
 ```
@@ -205,6 +208,8 @@ revenue_2026$`Combined Total` <- paste0("$", format(revenue_2026$`Combined Total
 revenue_2026 <- revenue_2026 %>%
   mutate(across(everything(), as.character))
 
+revenue_2026_total <- revenue_2026$`Combined Total`
+
 visitors_2026 <- reservations %>%
   filter(Status == "Approved") %>%
   group_by(year) %>%
@@ -222,24 +227,6 @@ confirmed_bookings <- confirmedBookings_2026$`Combined Total`
 visitor_count <- visitors_2026$`Total Visitors`
 
 ```
-
-# Facility Reservations
-
-### Facility Usage 
-
-Throughout `{r} current_year`, the Rice Rivers Center (RRC) served as a vital hub for experiential learning, regional conservation partnerships, and academic retreats. Across **`{r} confirmed_bookings` confirmed reservations**, **`{r} visitor_count` visitors** utilized RRC facilities, with external partners and community members making up the largest share of attendees.
-
-```{r Facility-Summary-Table}
-
-knitr::kable(summaryTable_2026,
-             format = "html",
-             align = c("l", "c", "c", "c", "r")) %>%
-  kableExtra::kable_styling("hover") %>%
-  kableExtra::column_spec(1, bold = TRUE, border_right = TRUE, include_thead = TRUE) %>%
-  kableExtra::column_spec(5, italic = TRUE)
-
-```
-
 ```{r Next-Year-Facilities}
 visitors_2027 <- reservations %>%
   filter(Status == "Approved") %>%
@@ -255,9 +242,6 @@ visitors_2027 <- reservations %>%
 visitor_count_2027 <- visitors_2027$`Total Visitors`
 
 ```
-
-<br>
-**Looking ahead to `{r} next_year`:** Momentum continues into the next calendar year, with **`{r} visitor_count_2027` visitors** already scheduled to utilize RRC facilities.
 
 ```{r Visitor-Segmentation}
 
@@ -301,21 +285,6 @@ nonVCU_headcount <- visitors %>%
 nonVCU_headcount <- nonVCU_headcount$`Share of 2026 Visitors`
 ```
 
-The Rice Rivers Center bridges campus and community. While VCU faculty and staff drive the highest number of individual reservations, **non-VCU visitors represent roughly `{r} nonVCU_headcount` of total headcount**, underscoring the Center's role as a regional convening space.
-
-```{r Visitor-Segmentation-Table}
-
-knitr::kable(visitors,
-             format = "html",
-             align = c("l", "c", "c", "c")) %>%
-  kableExtra::kable_styling("hover") %>%
-  kableExtra::column_spec(1, bold = TRUE, border_right = TRUE, include_thead = TRUE) %>%
-  kableExtra::row_spec(4, italic = TRUE)
-
-```
-
-### Mission Support and Waived Fees
-
 ```{r Waived-Fees}
 #| output: false
 
@@ -350,38 +319,6 @@ facility_waive <- waivedType_2026 %>%
 facility_waive_count <- facility_waive$count
 facility_waived_proportion <- facility_waive$proporation
 ```
-
-To keep field research and university programming accessible, RRC waived usage fees for **`{r} count_waived` of `{r} total_reserved` completed reservations (`{r} proportion_waived`)** in `{r} current_year`:
-
-* **Academic and Collaborative Groups (`{r} internal_waived_proportion` of waivers / `{r} internal_waive_count` bookings):** Granted to internal VCU groups and mission-aligned partners to support student training, clinical retreats, and educational workshops.
-* **Operational Accommodations (`{r} facility_waived_proportion` of waivers / `{r} facility_waive_count` bookings):** Granted to maintain partner satisfaction during minor facility or utility maintenance issues.
-
-### Visiting Organizations
-
-Rather than operating in silos, most events at RRC bring together students, faculty, and community members simultaneously. While not a comprehensive list of all visiting groups this year, `{r} current_year` partners include:
-
-**Environmental & Government Agencies**
-
-* U.S. Environmental Protection Agency (US EPA)
-* U.S. Fish and Wildlife Service (USFWS)
-* Chesapeake Bay Commission & Chesapeake Bay Foundation
-
-**VCU Academic & Student Programs**
-
-* School of Life Sciences and Sustainability
-* Department of Biostatistics and School of Public Health
-* Art Education and Applied Arts Lab
-* Student Government Association (SGA), Outdoor Adventure Program (OAP), and Developing Men of Color
-
-**Community & Youth Organizations**
-
-* Mary and Frances Youth Center
-* AMERICA Division of the U.S. Sea Cadets Corps
-* Building Constructive Communities Foundation & Always Blossom Therapeutic Group
-
-# VCU Student Engagement
-
-### Academic Coursework & Field Instruction
 
 ```{r Class-Spreadsheet}
 #| output: false
@@ -443,17 +380,13 @@ recurring_percent <- (recurring_student_count / total_student_count)*100
 
 ```
 
-RRC serves as VCU's outdoor classroom and living laboratory. In 2026, the Center supported **`{r} classes_2026` credit-bearing courses** across Biology, Environmental Studies, and Anthropology, engaging **`{r} total_student_count` students** in hands-on field instruction *(tracked separately from the student visitors recorded through general facility reservations)*.
-
-* **Inaugural Summer Session:** In Summer 2026, RRC launched its first dedicated summer session, hosting **`{r} summer_student_count`** across **`{r} summer_course_count`**.
-* **Sustained Weekly Immersion:** **`{r} recurring_percent`% of participating students** engaged with the Center through recurring weekly field labs rather than one-time field trips.
-
 ```{r Class-Visit-Types}
 
 class_visit_type <- class_counts %>%
   select(Semester, `Visit Type`, `Student Count`) %>%
   pivot_wider(names_from = Semester,
-              values_from = `Student Count`)
+              values_from = `Student Count`) %>%
+  select(`Visit Type`, `Summer 2026`, `Fall 2026`)
 
 recurring <- class_visit_type %>%
   filter(`Visit Type` == "Recurring Weekly Visit")
@@ -462,18 +395,6 @@ summer_recurring <- recurring$`Summer 2026`
 fall_recurring <- recurring$`Fall 2026`
 
 ```
-
-
-```{r Class-Visit-Types-Table}
-
-knitr::kable(class_visit_type,
-             format = "html",
-             align = c("l", "c", "c")) %>%
-  kableExtra::kable_styling("hover") %>%
-  kableExtra::column_spec(1, bold = TRUE, border_right = TRUE, include_thead = TRUE)
-
-```
-
 
 ```{r Course-List}
 
@@ -494,10 +415,200 @@ undergrad_count <- nrow(course_list[course_list$`Academic Level` == "Undergradua
 
 grad_count <- nrow(course_list[course_list$`Academic Level`=="Graduate",])
 
+```
 
+```{r}
 
+### Initialization ###
+  
+# Feature Layer url
+fr_url <- "https://services1.arcgis.com/acqg5b8xOcwTUl4z/arcgis/rest/services/RiceRiversCenter_ProjectRegistration_V2_Public_View/FeatureServer"
+
+# Open feature layer (this contains the metadata for the layer)
+fr_layer <- arc_open(fr_url)
+
+# Read the data
+projects <- get_layer(fr_layer, id=0)
+projects_sf <- arc_select(projects)
+
+projects_year <- projects_sf[projects_sf$yearStart == current_year,]
+
+# Research Project Count
+project_count <- nrow(projects_year)
+projects_vcu_count <- nrow(projects_year[is.na(projects_year$projectOrganization),])
+projects_external_count <- nrow(projects_year[!is.na(projects_year$projectOrganization),])
+
+# Topic List
+topics <- formatTopicsListUI(projects_year)
+
+# VCU Personnel List and Count
+projects_vcu_personnel <- projects_year %>%
+  filter(is.na(projectOrganization)) %>%
+  select(projectLead, projectLead_other, projectAssociates, projectAssociates_other)
+projects_vcu_personnel$leadFormat <- apply(projects_vcu_personnel, 1, formatProjectLead)
+projects_vcu_personnel$associatesFormat <- apply(projects_vcu_personnel, 1, formatProjectAssociates)
+projects_vcu_personnel <- projects_vcu_personnel %>%
+  mutate(personnel_count = case_when(
+    associatesFormat == "None" ~ 1,
+    .default = 1 + lengths(strsplit(as.character(associatesFormat), ","))
+    )
+  )
+
+vcu_personnel_count <- sum(projects_vcu_personnel$personnel_count)
 
 ```
+
+```{r}
+
+project_table <- projects_sf %>%
+  select(projectTitle, projectLead, projectLead_other, projectOrganization, yearStart, yearEnd) %>%
+  mutate(
+    `Project Duration` = case_when(
+      ((yearStart == yearEnd) | yearEnd-yearStart == 1) ~ "1 year",
+      (yearEnd - yearStart < 5) ~ "1-5 years",
+      (yearEnd - yearStart < 10) ~ "5-10 years",
+      (yearEnd - yearStart >= 10) ~ "10+ years"
+    ),
+    `Affiliated Organization` = case_when(
+      is.na(projectOrganization) ~ "VCU",
+      .default = projectOrganization
+    )
+  )
+
+project_table$`PI` <- apply(project_table, 1, formatProjectLead)
+
+project_table <- project_table %>%
+  rename(`Project Title` = projectTitle) %>%
+  select(`Project Title`, PI, `Affiliated Organization`, `Project Duration`)
+
+project_table <- sf::st_drop_geometry(project_table)
+```
+
+```{r}
+mcclellan <- 3
+charrette <- 52
+symposium <- 90
+```
+
+```{r}
+exec_table <- data.table(
+  `Impact Pillar` = c("Facility Utilization", "Academic Instruction", "Student Scholars", "Field Research", "Events & Policy"),
+  `2026 Metric` = c(
+      paste0(visitor_count, " visitors across ", confirmed_bookings, " bookings"), 
+      paste0(total_student_count, " enrolled students in ", classes_2026, " courses"),
+      "13 Summer Scholars funded",
+      paste0(project_count, " new projects launched"),
+      "145+ event participants"
+      ),
+  Details = c(
+    paste0(revenue_2026_total, " revenue; ", visitor_count_2027, " visitors already booked for 2027;"),
+    "Launched inaugural summer session;",
+    "Selected from 45 applicants; Funded through 4 grants and gift accounts;",
+    paste0("Supporting ", vcu_personnel_count, " VCU faculty; 100% committed to open public data sharing;"),
+    "Congressional Site Visit; SLSS Open House; Annual RRC Symposium"
+  )
+)
+```
+
+
+
+# Executive Summary
+
+In 2026, the VCU Rice Rivers Center (RRC) served as a hub for field-based education, interdisciplinary research, and regional environmental leadership. Across facility bookings, field courses, funded scholars, and events, RRC engaged **over 900 students, researchers, policymakers, and community members**.
+
+```{r}
+knitr::kable(exec_table,
+             format = "html",
+             align = c("l", "l", "l")) %>%
+  kableExtra::kable_styling("hover") %>%
+  kableExtra::column_spec(1, bold = TRUE, border_right = TRUE)
+
+```
+
+
+# Facility Reservations
+
+### Facility Usage 
+
+Throughout `{r} current_year`, the Rice Rivers Center (RRC) served as a vital hub for experiential learning, regional conservation partnerships, and academic retreats. Across **`{r} confirmed_bookings` confirmed reservations**, **`{r} visitor_count` visitors** utilized RRC facilities, with external partners and community members making up the largest share of attendees.
+
+```{r Facility-Summary-Table}
+
+knitr::kable(summaryTable_2026,
+             format = "html",
+             align = c("l", "c", "c", "c", "r")) %>%
+  kableExtra::kable_styling("hover") %>%
+  kableExtra::column_spec(1, bold = TRUE, border_right = TRUE, include_thead = TRUE) %>%
+  kableExtra::column_spec(5, italic = TRUE)
+
+```
+
+<br>
+**Looking ahead to `{r} next_year`:** Momentum continues into the next calendar year, with **`{r} visitor_count_2027` visitors** already scheduled to utilize RRC facilities.
+
+The Rice Rivers Center bridges campus and community. While VCU faculty and staff drive the highest number of individual reservations, **non-VCU visitors represent roughly `{r} nonVCU_headcount` of total headcount**, underscoring the Center's role as a regional convening space.
+
+```{r Visitor-Segmentation-Table}
+
+knitr::kable(visitors,
+             format = "html",
+             align = c("l", "c", "c", "c")) %>%
+  kableExtra::kable_styling("hover") %>%
+  kableExtra::column_spec(1, bold = TRUE, border_right = TRUE, include_thead = TRUE) %>%
+  kableExtra::row_spec(4, italic = TRUE)
+
+```
+
+### Waived Fees
+
+To keep field research and university programming accessible, RRC waived usage fees for **`{r} count_waived` of `{r} total_reserved` completed reservations (`{r} proportion_waived`)** in `{r} current_year`:
+
+* **Academic and Collaborative Groups (`{r} internal_waived_proportion` of waivers / `{r} internal_waive_count` bookings):** Granted to internal VCU groups and mission-aligned partners to support student training, clinical retreats, and educational workshops.
+* **Operational Accommodations (`{r} facility_waived_proportion` of waivers / `{r} facility_waive_count` bookings):** Granted to maintain partner satisfaction during minor facility or utility maintenance issues.
+
+### Visiting Organizations
+
+Rather than operating in silos, most events at RRC bring together students, faculty, and community members simultaneously. While not a comprehensive list of all visiting groups this year, `{r} current_year` partners include:
+
+**Environmental & Government Agencies**
+
+* U.S. Environmental Protection Agency (US EPA)
+* U.S. Fish and Wildlife Service (USFWS)
+* Chesapeake Bay Commission & Chesapeake Bay Foundation
+
+**VCU Academic & Student Programs**
+
+* School of Life Sciences and Sustainability
+* Department of Biostatistics and School of Public Health
+* Art Education and Applied Arts Lab
+* Student Government Association (SGA), Outdoor Adventure Program (OAP), and Developing Men of Color
+
+**Community & Youth Organizations**
+
+* Mary and Frances Youth Center
+* AMERICA Division of the U.S. Sea Cadets Corps
+* Building Constructive Communities Foundation & Always Blossom Therapeutic Group
+
+# Student Engagement
+
+### Academic Coursework & Field Instruction
+
+RRC serves as VCU's outdoor classroom and living laboratory. In 2026, the Center supported **`{r} classes_2026` credit-bearing courses** across Biology, Environmental Studies, and Anthropology, engaging **`{r} total_student_count` students** in hands-on field instruction *(tracked separately from the student visitors recorded through general facility reservations)*.
+
+* **Inaugural Summer Session:** In Summer 2026, RRC launched its first dedicated summer session, hosting **`{r} summer_student_count`** across **`{r} summer_course_count`**.
+* **Sustained Weekly Immersion:** **`{r} recurring_percent`% of participating students** engaged with the Center through recurring weekly field labs rather than one-time field trips.
+
+
+```{r Class-Visit-Types-Table}
+
+knitr::kable(class_visit_type,
+             format = "html",
+             align = c("l", "c", "c")) %>%
+  kableExtra::kable_styling("hover") %>%
+  kableExtra::column_spec(1, bold = TRUE, border_right = TRUE, include_thead = TRUE)
+
+```
+
 <br>
 Across both terms, RRC provided infrastructure support and place-based learning to **`{r} undergrad_count` undergraduate courses** (300-400 level) and **`{r} grad_count` graduate-level courses** (500 level):
 
@@ -516,7 +627,7 @@ In 2026, RRC funded **13 summer scholar** positions from a pool of **45 applican
 ```{r}
 
 scholars_major <- data.table(
-  Major = c("Art Education", "Biology", "Economics", "Environmental Studies", "Envirionmental Studies + Biology", "Urban & Regional Planning", "Total Count"),
+  Major = c("Art Education", "Biology", "Economics", "Environmental Studies", "Environmental Studies + Biology", "Urban & Regional Planning", "Total Count"),
   Applicants = c(1, 8, 1, 33, 1, 1, 45),
   `Funded Positions` = c(1, 2, 1, 10, NA, NA, 13)
 )
@@ -532,7 +643,7 @@ knitr::kable(scholars_major,
 
 
 <br>
-**Funding Sources:**
+**Funding for Summer Scholars was generated through the following:**
 
 * RRC FIRE Training Grant (5 positions)
 * Conserve the Future Grant (3 positions *plus 1 position reserved for non-VCU student*)
@@ -541,23 +652,64 @@ knitr::kable(scholars_major,
 
 # Research
 
+In addition to supporting several ongoing research projects, **`{r} project_count` new projects** started up at RRC in `{r} current_year`, supporting **`{r} vcu_personnel_count` VCU faculty**. Topics covered in `{r} current_year` projects included:
+
+::: columns
+::: {.column width="50%"}
+
 ```{r}
+#| results: "asis"
 
-### Initialization ###
-  
-# Feature Layer url
-fr_url <- "https://services1.arcgis.com/acqg5b8xOcwTUl4z/arcgis/rest/services/RiceRiversCenter_ProjectRegistration_V2_Public_View/FeatureServer"
+n_topics <- length(topics)
+col_1 <- ceiling(n_topics/2)
 
-# Open feature layer (this contains the metadata for the layer)
-fr_layer <- arc_open(fr_url)
-
-# Read the data
-projects <- get_layer(fr_layer, id=0)
-projects_sf <- arc_select(projects)
-
+cat(paste("-", trimws(names(topics[1:col_1]))), sep="\n")
 
 ```
+:::
+::: {.column width="50%"}
 
+```{r}
+#| results: "asis"
 
+cat(paste("-", trimws(names(topics[(col_1+1):length(topics)]))), sep="\n")
 
+```
+:::
+:::
+
+<br>
+**New 2026 Projects:**
+
+```{r}
+knitr::kable(project_table,
+             format = "html",
+             align = c("l", "c", "c", "c")) %>%
+  kableExtra::kable_styling("hover")
+```
+
+<br>
+In accordance with the [RRC Data Management Policy](https://ricerivers.vcu.edu/research/conduct-research-at-rice/research-policies/), all projects completed on RRC grounds or with RRC support commit to share their data to a public data repository within 1 year of project completion. All of the PIs above have agreed to sharing their data and research outputs, which will ensure the long term preservation of data for future use by other VCU faculty, VCU students, and the broader research community. 
+
+# Additional Events & Policy Engagement
+
+There were several other events hosted at RRC in 2026 that were not captured by form responses, but brought additional visitors to the Center. These visits accounted for another **145 individuals** this year.
+
+### Congressional Site Visit - Rep. Jennifer McClellan *(March 10, 2026)* {.unnumbered .unlisted}
+
+RRC faculty and staff hosted U.S. Representative Jennifer McClellan and her team for a guided tour and research briefing covering wetlands restoration, living shorelines, avian ecology, remote sensing, and federal partnerships with NASA, the Department of Energy (DOE), and The Nature Conservancy (TNC). As a member of the House Energy and Commerce Committee which oversees environmental protection, clean air, and climate policy, Rep. McClellan’s visit highlighted RRC’s regional research value and strategic infrastructure need. 
+
+### Living Shoreline Design Charrette *(April 25, 2026)* {.unnumbered .unlisted}
+
+In partnership with the James River Association and supported by the Virginia Environmental Endowment, RRC is installing a 300-linear-foot living shoreline on the James River to serve as both a coastal resilience demonstration and a living-learning laboratory. During the April charrette, **50 VCU students** from Environmental Studies, Biology, Chemical Engineering, Urban and Regional Studies, Art Education, and Graphic Design conducted pre-project monitoring, toured a completed shoreline at Berkeley Plantation, and collaborated with faculty and practitioners on shoreline design concepts.
+
+### Annual Rice Rivers Center Research Symposium *(May 8, 2026)* {.unnumbered .unlisted}
+
+The annual symposium convened **over 90 VCU faculty, students, and external collaborators** for oral and poster presentations showcasing completed and in-progress research across the Center.
+
+# Data Sources
+
+* *Data for Facility Reservations comes from the [Facility Reservation Request Form](https://docs.google.com/forms/d/e/1FAIpQLScGhuTr9MlBUkOJAdckww5IKGp5QIsW4EAvwVj-GVeHeJNiSg/viewform).*
+* *Data for Student Engagement comes from the [Class Registration Form](https://survey123.arcgis.com/share/27fa9d5d55844c249f62c2201c1e1b6c) and the [Summer@Rice Summer Scholars Application](https://docs.google.com/forms/d/e/1FAIpQLSf-lrTpu1iBK3bGWgli5gA465-oCaWy3ekReYCHCkwR45qVxg/closedform).*
+* *Data for Research comes from the [Project Registration Form](https://survey123.arcgis.com/share/a27cefd5de044d5fa6adad6ab05ef7e2).*
 
