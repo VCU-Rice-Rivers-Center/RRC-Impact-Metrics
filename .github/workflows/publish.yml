@@ -35,11 +35,16 @@ jobs:
             any::strex
             any::knitr
             any::rmarkdown
+            any::kableExtra
+            any::scales
+            any::arcgis
+            any::data.table
+            any::here
             
       - name: Render and Publish to gh-pages
         uses: quarto-dev/quarto-actions/publish@v2
         with:
           target: gh-pages
-          path: impactReport.qmd
+          path: impactReport_2026.qmd
         env:
           GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
